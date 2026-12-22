@@ -1,0 +1,13 @@
+{
+  "modelVersion": "26.0.0",
+  "name": "myon_mobile",
+  "description": "Myon 个人博客与工具站移动控制台.",
+  "author": "EnkanSakura",
+  "license": "LicenseRef-MITNC-1.0",
+  "dependencies": {
+  },
+  "devDependencies": {
+    "@ohos/hypium": "1.0.29",
+    "@ohos/hamock": "1.0.0"
+  }
+}

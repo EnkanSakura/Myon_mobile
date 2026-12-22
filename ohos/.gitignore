@@ -1,0 +1,44 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+/.appanalyzer
+
+# 依赖、预览与构建产物（含子模块）
+**/node_modules/
+**/oh_modules/
+**/.hvigor/
+**/.preview/
+/.cache/
+*.hap
+*.hsp
+*.har
+*.app
+
+# 签名配置与证书密钥
+/.sign/
+*.p12
+*.p7b
+*.cer
+*.csr
+*.jks
+*.keystore
+*.key
+*.pem
+
+# 本地 UI 预览与临时产物
+/.oil-ui/
+
+# 环境变量与日志
+.env
+.env.*
+!.env.example
+*.log
+hilog*.txt

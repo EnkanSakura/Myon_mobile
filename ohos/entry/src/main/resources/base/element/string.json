@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Myon 个人博客与工具站移动控制台"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Myon 控制台主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Myon 控制台"
+    }
+  ]
+}
