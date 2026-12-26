@@ -1,0 +1,115 @@
+name: HarmonyOS Build
+
+# 触发条件：ohos/ 或本工作流有改动推送至 main，或手动触发。
+# 说明：华为 HarmonyOS NEXT Command Line Tools 需要登录开发者账号下载，
+# 无法在 GitHub 公共 Runner 免登录直拉。配置 Repository Secret `OHOS_CLT_URL`
+# （指向你的私有镜像或自托管对象存储上的 command-line-tools-linux-x64.zip）后自动启用打包；
+# 未配置时本工作流会优雅跳过并输出配置指引，不会误报红灯。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ohos/**'
+      - '.github/workflows/ohos-build.yml'
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: '构建模式（debug 或 release）'
+        type: choice
+        options:
+          - debug
+          - release
+        default: debug
+
+concurrency:
+  group: ohos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-hap:
+    name: Build HarmonyOS HAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check HarmonyOS Command Line Tools config
+        id: check_clt
+        env:
+          OHOS_CLT_URL: ${{ secrets.OHOS_CLT_URL }}
+        run: |
+          if [ -n "$OHOS_CLT_URL" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::未配置 Secret OHOS_CLT_URL，已跳过云端 HAP 打包。请将华为 Command Line Tools (Linux) 压缩包上传至私有链接并配置为 Repository Secret OHOS_CLT_URL。"
+            {
+              echo "### HarmonyOS 自动构建待配置"
+              echo ""
+              echo "由于华为 HarmonyOS NEXT Command Line Tools 需账号登录获取，云端构建需配置以下 Secret："
+              echo ""
+              echo "- \`OHOS_CLT_URL\`：Command Line Tools (Linux x64) 压缩包直链（推荐放私有对象存储/预签名链接）"
+              echo "- 可选（若需自动签名 HAP）：通过 \`ohos/build-profile.json5\` 或自定义签名脚本注入证书 Secret"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up Node.js 18
+        if: steps.check_clt.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Set up JDK 17
+        if: steps.check_clt.outputs.ready == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download and extract Command Line Tools
+        if: steps.check_clt.outputs.ready == 'true'
+        env:
+          OHOS_CLT_URL: ${{ secrets.OHOS_CLT_URL }}
+        run: |
+          set -euo pipefail
+          CLT_DIR="$RUNNER_TEMP/ohos-clt"
+          mkdir -p "$CLT_DIR"
+          curl -fsSL "$OHOS_CLT_URL" -o "$RUNNER_TEMP/clt.zip"
+          unzip -q "$RUNNER_TEMP/clt.zip" -d "$CLT_DIR"
+          rm -f "$RUNNER_TEMP/clt.zip"
+          CLT_ROOT=$(find "$CLT_DIR" -maxdepth 2 -type d -name "command-line-tools" | head -n1)
+          if [ -z "$CLT_ROOT" ]; then
+            CLT_ROOT="$CLT_DIR"
+          fi
+          echo "DEVECO_SDK_HOME=$CLT_ROOT/sdk" >> "$GITHUB_ENV"
+          echo "$CLT_ROOT/bin" >> "$GITHUB_PATH"
+          echo "$CLT_ROOT/ohpm/bin" >> "$GITHUB_PATH"
+          echo "$CLT_ROOT/hvigor/bin" >> "$GITHUB_PATH"
+
+      - name: Install ohpm dependencies
+        if: steps.check_clt.outputs.ready == 'true'
+        working-directory: ohos
+        run: ohpm install --all
+
+      - name: Build HarmonyOS HAP
+        if: steps.check_clt.outputs.ready == 'true'
+        working-directory: ohos
+        run: |
+          MODE="${{ inputs.build_mode || 'debug' }}"
+          hvigorw clean --no-daemon
+          hvigorw assembleHap -p buildMode="$MODE" --no-daemon
+
+      - name: Upload HAP artifacts
+        if: steps.check_clt.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyonConsole-ohos-${{ inputs.build_mode || 'debug' }}-${{ github.sha }}
+          path: |
+            ohos/**/build/**/outputs/**/*.hap
+            ohos/**/build/**/outputs/**/*.app
+          retention-days: 30
