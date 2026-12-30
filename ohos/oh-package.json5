@@ -3,7 +3,7 @@
   "name": "myon_mobile",
   "description": "Myon 个人博客与工具站移动控制台.",
   "author": "EnkanSakura",
-  "license": "LicenseRef-MITNC-1.0",
+  "license": "LicenseRef-MITNA-1.1.471",
   "dependencies": {
   },
   "devDependencies": {
